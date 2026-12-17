@@ -1,0 +1,262 @@
+package com.example.footy
+
+import android.app.Activity
+import android.os.Bundle
+import android.view.View
+import android.webkit.WebView
+
+class MainActivity : Activity() {
+    private lateinit var web: WebView
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        web = WebView(this)
+        web.settings.javaScriptEnabled = true
+        web.settings.domStorageEnabled = true
+        web.setBackgroundColor(0xFF0E2A1C.toInt())
+        web.loadUrl("file:///android_asset/index.html")
+        setContentView(web)
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN
+                or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
+    }
+}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>كرة قدم</title>
+<meta name="claude:search" content="لعبة كرة قدم عربية للهاتف ضد الحاسوب مع أندية خيالية وبطولات دوري وكأس القارة وكأس العالم. فيها مهارات مثل التسديدة القوية والكيرلر والدوبل توتش، وأربع مستويات صعوبة، وطقس نهار وليل ومطر وثلج وضباب. تشبه ألعاب كرة القدم الأركيد.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#0e2a1c;--ink:#f4f8f4;--acc:#ffc83d;--card:#17402b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#dcefdf;--ink:#0e2a1c;--acc:#8a5200;--card:#c3e0c9}}
+:root[data-theme="dark"]{--bg:#0e2a1c;--ink:#f4f8f4;--acc:#ffc83d;--card:#17402b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Segoe UI",Tahoma,system-ui,sans-serif}
+#menu{max-width:460px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:8px}
+h1{margin:4px 0;text-align:center}
+label{font-size:.9rem;opacity:.85}
+select,button{font:inherit;padding:10px;border-radius:10px;border:0;width:100%}
+select{background:var(--card);color:var(--ink)}
+button{background:var(--acc);color:#1b1400;font-weight:700}
+button:focus-visible,select:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+#st{text-align:center;min-height:2.5em}
+#cv{position:fixed;inset:0;display:none;touch-action:none;background:#0e2a1c}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+</style>
+</head>
+<body>
+<div id="menu"></div>
+<canvas id="cv"></canvas>
+<script>
+const names=["نسور الشمال","أسود الصحراء","صقور الجبل","فهود الغابة","ذئاب الوادي","نمور الشرق","قروش الخليج","عقبان الغرب","دببة الثلج","تماسيح النيل","خيول السهل","ثعالب الليل","جوارح الأفق","أبطال المدينة","رعد الجنوب","شهب النجوم"];
+const KA=["#1e88e5","#e53935","#2e7d32","#f9a825","#6a1b9a","#ff6f00","#00838f","#455a64","#e3f2fd","#00897b","#8d6e63","#212121","#c62828","#0d47a1","#ffeb3b","#ad1457"];
+const KB=["#ffffff","#ffd54f","#ffffff","#212121","#ffffff","#1a237e","#ffffff","#ffca28","#1565c0","#ffab91","#fff59d","#7c4dff","#ffffff","#ffd600","#1b5e20","#ffffff"];
+const mins=[5,10,20,25,30],speedK=[.55,.72,.88,1],labels=["تسديد","قوية","كيرلر","دوبل"];
+let club=0,diff=1,minIdx=0,weather=0,tour=null;
+const menu=document.getElementById('menu'),cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const W=1000,H=600,GT=230,GB=370;
+let w=0,h=0,g=null,running=false;
+
+function el(t,txt,cls){const e=document.createElement(t);if(txt)e.textContent=txt;if(cls)e.className=cls;return e}
+function btn(t,f){const b=el('button',t);b.onclick=f;return b}
+function spin(label,items,sel,f){menu.append(el('label',label));const s=el('select');items.forEach((t,i)=>{const o=el('option',t);o.value=i;s.append(o)});s.value=sel;s.onchange=()=>f(+s.value);menu.append(s)}
+function showMenu(msg){
+  running=false;g=null;cv.style.display='none';menu.style.display='flex';menu.textContent='';
+  menu.append(el('h1','كرة قدم'));
+  if(tour){
+    menu.append(el('p',tour.name+': المباراة '+(tour.round+1)+' من '+tour.opps.length+' ضد '+names[tour.opps[tour.round]]+(tour.knockout?'':' | نقاطك: '+tour.pts)));
+    menu.append(btn('العب المباراة التالية',()=>start(tour.opps[tour.round])));
+    menu.append(btn('إنهاء البطولة',()=>{tour=null;showMenu()}));
+  }else{
+    spin('ناديك',names,club,v=>club=v);
+    spin('الصعوبة',['سهل','متوسط','صعب','أسطورة'],diff,v=>diff=v);
+    spin('مدة المباراة (دقائق)',mins.map(String),minIdx,v=>minIdx=v);
+    spin('الطقس',['نهار','ليل','مطر','ثلج','ضباب'],weather,v=>weather=v);
+    menu.append(btn('مباراة سريعة',()=>start(rnd(0,15,club))));
+    menu.append(btn('الدوري (5 مباريات)',()=>begin('الدوري',false,5)));
+    menu.append(btn('كأس القارة (8 فرق)',()=>begin('كأس القارة',true,3)));
+    menu.append(btn('كأس العالم (16 فريقًا)',()=>begin('كأس العالم',true,4)));
+  }
+  const s=el('div',msg||'');s.id='st';menu.append(s);
+  menu.append(el('p','للعب أفضل: أضف الصفحة إلى الشاشة الرئيسية ودوّر الهاتف أفقيًا.'));
+}
+function rnd(a,b,not){let x;do{x=a+Math.floor(Math.random()*(b-a+1))}while(x===not);return x}
+function begin(name,ko,n){const o=[...Array(16).keys()].filter(i=>i!==club).sort(()=>Math.random()-.5).slice(0,n);tour={name,knockout:ko,opps:o,round:0,pts:0};showMenu()}
+
+function finish(a,b){
+  const t=tour;
+  if(!t){showMenu('النتيجة: '+a+' - '+b);return}
+  if(t.knockout){
+    let win=a>b,note='';
+    if(a===b){win=Math.random()<.5;note=' (ركلات الترجيح)'}
+    if(!win){tour=null;showMenu('خسرت '+a+'-'+b+note+' وخرجت من '+t.name)}
+    else{t.round++;if(t.round>=t.opps.length){tour=null;showMenu('بطل '+t.name+'!')}else showMenu('فزت '+a+'-'+b+note+'! الدور التالي جاهز')}
+  }else{
+    t.pts+=a>b?3:a===b?1:0;t.round++;
+    if(t.round>=t.opps.length){tour=null;showMenu('انتهى '+t.name+': نقاطك '+t.pts+' من '+t.opps.length*3)}else showMenu('النتيجة '+a+'-'+b);
+  }
+}
+
+function resize(){const d=devicePixelRatio||1;w=innerWidth;h=innerHeight;cv.width=w*d;cv.height=h*d;ctx.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',resize);
+
+function start(opp){
+  menu.style.display='none';cv.style.display='block';resize();
+  g={px:[200,800],py:[300,300],bx:500,by:300,bvx:0,bvy:0,s1:0,s2:0,t:mins[minIdx]*60,flash:0,
+     cd:[0,0],dT:[0,0],dCd:[0,0],dX:[0,0],dY:[0,0],cT:0,cD:1,
+     dx:0,dy:0,mode:0,dash:false,rdx:0,rdy:0,rmode:0,rdash:false,
+     k:[KA[club],KB[club],KA[opp],KB[opp]],n:[names[club],names[opp]],done:false,
+     wx:Array.from({length:90},()=>Math.random()*W),wy:Array.from({length:90},()=>Math.random()*H),
+     joy:-1,jx0:0,jy0:0,jx:0,jy:0,btn:[-1,-1,-1,-1]};
+  running=true;last=performance.now();requestAnimationFrame(loop);
+}
+let last=0;
+function loop(now){
+  if(!running||!g)return;
+  const dt=Math.min((now-last)/1000,.05);last=now;
+  bot();sim(dt);draw(dt);
+  requestAnimationFrame(loop);
+}
+function reset(){g.px=[200,800];g.py=[300,300];g.bx=500;g.by=300;g.bvx=0;g.bvy=0;g.cT=0}
+function bot(){
+  const ddx=g.bx+30-g.px[1],ddy=g.by-g.py[1],d=Math.max(Math.hypot(ddx,ddy),.01),k=Math.min(1,d/40)*speedK[diff];
+  g.rdx=ddx/d*k;g.rdy=ddy/d*k;
+  const near=Math.hypot(g.bx-g.px[1],g.by-g.py[1])<50;
+  g.rmode=!near?0:(diff>=3&&Math.random()<.03)?2:(diff>=2&&Math.random()<.03)?3:1;
+  if(diff>=2&&d>200&&Math.random()<.01)g.rdash=true;
+}
+function goal(first){first?g.s1++:g.s2++;g.flash=1.5;reset()}
+function kick(i,m,nx,ny){
+  if(m===1){g.bvx=nx*760;g.bvy=ny*760;g.cd[i]=.3}
+  else if(m===2){g.bvx=nx*1150;g.bvy=ny*1150;g.cd[i]=.9}
+  else if(m===3){g.bvx=nx*820;g.bvy=ny*820;g.cd[i]=.8;g.cT=.9;g.cD=g.by<H/2?1:-1}
+}
+function sim(dt){
+  if(g.t<=0){g.t=0;return}
+  g.t-=dt;if(g.flash>0)g.flash-=dt;
+  const spd=weather===3?.85:1,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+  for(let i=0;i<2;i++){
+    g.cd[i]-=dt;g.dCd[i]-=dt;
+    const mx=i?g.rdx:g.dx,my=i?g.rdy:g.dy,m=i?g.rmode:g.mode,dr=i?g.rdash:g.dash;
+    if(dr&&g.dCd[i]<=0){g.dT[i]=.35;g.dCd[i]=2;const l=Math.hypot(mx,my);if(l>.2){g.dX[i]=mx/l;g.dY[i]=my/l}else{g.dX[i]=i?-1:1;g.dY[i]=0}}
+    if(g.dT[i]>0){g.dT[i]-=dt;g.px[i]=cl(g.px[i]+g.dX[i]*330*1.9*spd*dt,22,W-22);g.py[i]=cl(g.py[i]+g.dY[i]*330*1.9*spd*dt,22,H-22)}
+    else{g.px[i]=cl(g.px[i]+mx*330*spd*dt,22,W-22);g.py[i]=cl(g.py[i]+my*330*spd*dt,22,H-22)}
+    const ddx=g.bx-g.px[i],ddy=g.by-g.py[i],d=Math.max(Math.hypot(ddx,ddy),.01),nx=ddx/d,ny=ddy/d;
+    if(g.dT[i]>0&&d<60){g.bx=g.px[i]+g.dX[i]*34;g.by=g.py[i]+g.dY[i]*34;g.bvx=g.dX[i]*660;g.bvy=g.dY[i]*660}
+    else if(d<34){g.bx=g.px[i]+nx*34;g.by=g.py[i]+ny*34;const v=Math.max(Math.hypot(g.bvx,g.bvy),240);g.bvx=nx*v;g.bvy=ny*v}
+    if(m>0&&d<52&&g.cd[i]<=0)kick(i,m,nx,ny);
+  }
+  g.dash=false;g.rdash=false;
+  if(g.cT>0){g.cT-=dt;const a=g.cD*2.4*dt,c=Math.cos(a),s=Math.sin(a),nx=g.bvx*c-g.bvy*s,ny=g.bvx*s+g.bvy*c;g.bvx=nx;g.bvy=ny}
+  g.bx+=g.bvx*dt;g.by+=g.bvy*dt;
+  const f=Math.max(0,1-(weather===2?.8:weather===3?1.6:1.1)*dt);g.bvx*=f;g.bvy*=f;
+  if(g.by<12){g.by=12;g.bvy=-g.bvy}if(g.by>H-12){g.by=H-12;g.bvy=-g.bvy}
+  if(g.bx<12){if(g.by>=GT&&g.by<=GB)goal(false);else{g.bx=12;g.bvx=-g.bvx}}
+  if(g.bx>W-12){if(g.by>=GT&&g.by<=GB)goal(true);else{g.bx=W-12;g.bvx=-g.bvx}}
+}
+function oval(x,y,rx,ry,col){ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,7);ctx.fill()}
+function kit(i){
+  oval(g.px[i],g.py[i]+18,22,9,'rgba(0,0,0,.35)');
+  ctx.fillStyle=g.k[i*2];ctx.beginPath();ctx.arc(g.px[i],g.py[i],22,0,7);ctx.fill();
+  ctx.lineWidth=7;ctx.strokeStyle=g.k[i*2+1];ctx.beginPath();ctx.arc(g.px[i],g.py[i],18,0,7);ctx.stroke();
+  ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.beginPath();ctx.arc(g.px[i],g.py[i],22,0,7);ctx.stroke();
+}
+const bxp=i=>(i===0||i===2)?w-100:w-230,byp=i=>[h-100,h-60,h-220,h-170][i],br=i=>i===0?62:46;
+function draw(dt){
+  ctx.fillStyle='#0e2a1c';ctx.fillRect(0,0,w,h);
+  const sc=Math.min(w/(W+70),h/H);
+  ctx.save();ctx.translate((w-W*sc)/2,(h-H*sc)/2);ctx.scale(sc,sc);
+  for(let i=0;i<10;i++){ctx.fillStyle=i%2?'#246b42':'#1d5a36';ctx.fillRect(i*100,0,100,H)}
+  ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=4;ctx.strokeRect(2,2,W-4,H-4);
+  ctx.beginPath();ctx.moveTo(W/2,0);ctx.lineTo(W/2,H);ctx.stroke();
+  ctx.beginPath();ctx.arc(W/2,H/2,70,0,7);ctx.stroke();
+  ctx.strokeRect(2,160,148,280);ctx.strokeRect(W-150,160,148,280);
+  ctx.lineWidth=8;ctx.strokeStyle='#fff';ctx.strokeRect(-30,GT,30,GB-GT);ctx.strokeRect(W,GT,30,GB-GT);
+  if(weather===1){ctx.fillStyle='rgba(5,10,30,.67)';ctx.fillRect(-60,-60,W+120,H+120)}
+  kit(0);kit(1);
+  ctx.lineWidth=4;ctx.strokeStyle='#ffc83d';ctx.beginPath();ctx.arc(g.px[0],g.py[0],28,0,7);ctx.stroke();
+  if(weather===1)oval(g.bx,g.by,40,40,'rgba(255,255,255,.27)');
+  oval(g.bx,g.by+11,12,5,'rgba(0,0,0,.35)');oval(g.bx,g.by,12,12,'#fff');
+  if(weather===2||weather===3){
+    ctx.strokeStyle=weather===2?'rgba(187,212,255,.6)':'#fff';ctx.fillStyle='#fff';ctx.lineWidth=2;
+    for(let i=0;i<90;i++){
+      if(weather===2){g.wy[i]+=900*dt;g.wx[i]-=150*dt}else{g.wy[i]+=70*dt;g.wx[i]+=Math.sin(g.wy[i]/40)*20*dt}
+      if(g.wy[i]>H){g.wy[i]=0;g.wx[i]=Math.random()*1100}if(g.wx[i]<0)g.wx[i]+=W;
+      if(weather===2){ctx.beginPath();ctx.moveTo(g.wx[i],g.wy[i]);ctx.lineTo(g.wx[i]-8,g.wy[i]+22);ctx.stroke()}
+      else{ctx.beginPath();ctx.arc(g.wx[i],g.wy[i],3.5,0,7);ctx.fill()}
+    }
+  }
+  if(weather===4){ctx.fillStyle='rgba(221,230,238,.47)';ctx.fillRect(-60,-60,W+120,H+120)}
+  ctx.restore();
+  ctx.textAlign='center';ctx.fillStyle='#fff';ctx.font='bold 40px system-ui';ctx.fillText(g.s1+' - '+g.s2,w/2,46);
+  ctx.font='26px system-ui';const t=Math.ceil(g.t);ctx.fillText(Math.floor(t/60)+':'+String(t%60).padStart(2,'0'),w/2,80);
+  ctx.font='bold 22px system-ui';ctx.textAlign='left';ctx.fillStyle=g.k[0];ctx.fillText(g.n[0],16,36);
+  ctx.textAlign='right';ctx.fillStyle=g.k[2];ctx.fillText(g.n[1],w-16,36);ctx.textAlign='center';
+  if(g.flash>0){ctx.fillStyle='#ffc83d';ctx.font='bold 80px system-ui';ctx.fillText('هدف!',w/2,h/2)}
+  if(g.t<=0){
+    ctx.fillStyle='rgba(0,0,0,.67)';ctx.fillRect(0,0,w,h);ctx.fillStyle='#fff';ctx.font='bold 44px system-ui';
+    ctx.fillText('انتهت المباراة '+g.s1+' - '+g.s2+': '+(g.s1===g.s2?'تعادل':g.s1>g.s2?'فزت!':'خسرت'),w/2,h/2);
+    ctx.font='26px system-ui';ctx.fillText('المس الشاشة للمتابعة',w/2,h/2+50);
+  }
+  if(g.joy!==-1){ctx.fillStyle='rgba(255,255,255,.27)';ctx.beginPath();ctx.arc(g.jx0,g.jy0,70,0,7);ctx.fill();ctx.fillStyle='rgba(255,255,255,.6)';ctx.beginPath();ctx.arc(g.jx0+g.jx*70,g.jy0+g.jy*70,32,0,7);ctx.fill()}
+  for(let b=0;b<4;b++){
+    ctx.fillStyle=g.btn[b]!==-1?'rgba(255,200,61,.67)':'rgba(255,200,61,.33)';ctx.beginPath();ctx.arc(bxp(b),byp(b),br(b),0,7);ctx.fill();
+    ctx.fillStyle='#fff';ctx.font=(b?'bold 20px':'bold 24px')+' system-ui';ctx.fillText(labels[b],bxp(b),byp(b)+7);
+  }
+  if(w<h){ctx.fillStyle='#ffc83d';ctx.font='20px system-ui';ctx.fillText('دوّر الهاتف أفقيًا لتجربة أفضل',w/2,h-12)}
+}
+function setMode(){g.mode=g.btn[1]!==-1?2:g.btn[2]!==-1?3:g.btn[0]!==-1?1:0}
+cv.addEventListener('pointerdown',e=>{
+  if(!g)return;e.preventDefault();
+  if(g.t<=0){if(!g.done){g.done=true;finish(g.s1,g.s2)}return}
+  if(e.clientX<w/2){g.joy=e.pointerId;g.jx0=e.clientX;g.jy0=e.clientY;g.jx=0;g.jy=0}
+  else for(let b=0;b<4;b++)if(Math.hypot(e.clientX-bxp(b),e.clientY-byp(b))<br(b)+12){g.btn[b]=e.pointerId;if(b===3)g.dash=true;break}
+  setMode();
+});
+cv.addEventListener('pointermove',e=>{
+  if(!g||e.pointerId!==g.joy)return;
+  let vx=(e.clientX-g.jx0)/70,vy=(e.clientY-g.jy0)/70;const l=Math.hypot(vx,vy);if(l>1){vx/=l;vy/=l}
+  g.jx=vx;g.jy=vy;g.dx=vx;g.dy=vy;
+});
+function up(e){
+  if(!g)return;
+  if(e.pointerId===g.joy){g.joy=-1;g.dx=0;g.dy=0}
+  for(let b=0;b<4;b++)if(g.btn[b]===e.pointerId)g.btn[b]=-1;
+  setMode();
+}
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+showMenu();
+</script>
+</body>
+</html>
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: 8.7
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: football-apk
+          path: build/outputs/apk/debug/*.apk
+          
